@@ -1,4 +1,5 @@
 import { createApiClient, createSessionHint } from 'react-vite-foundation'
+import { sessionScope } from './queryClient'
 import { API_BASE_URL } from './config'
 
 /** A non-credential marker of "probably signed in", so first paint can skip a pointless
@@ -12,6 +13,7 @@ let csrfToken: string | null = null
 
 export const apiClient = createApiClient({
   baseUrl: API_BASE_URL,
+  sessionScope,
   // Session mode: the credential is an HttpOnly cookie the browser attaches itself, so
   // page JavaScript — and any XSS — has nothing to read.
   session: {
@@ -21,15 +23,22 @@ export const apiClient = createApiClient({
     },
   },
   onAuthFailure: () => {
-    sessionHint.clear()
-    csrfToken = null
+    endSession()
     window.location.href = '/login'
   },
 })
 
-/** Call after any response that starts or rotates a session — login, register, and any
- * endpoint returning `csrf_token` — so the next unsafe request needs no extra round trip. */
+/** Call after a completed sign-in or registration. */
 export function adoptSession(token: string): void {
   csrfToken = token
   sessionHint.set()
+  sessionScope.change()
+}
+
+export function endSession(): void {
+  csrfToken = null
+  if (sessionHint.isSet()) {
+    sessionHint.clear()
+    sessionScope.change()
+  }
 }

@@ -3,13 +3,8 @@
 The shared stack doctrine for the projects built on it — the opinionated stack, the
 conventions, and the copy-pasteable recipes. It started as one app's patterns; it is now the
 common baseline several projects are held to, and §17 governs what is allowed to join it.
-The headline is the **shared wire-schema → frontend types** pipeline, now installable
-directly from this repo's two packages (see the top-level [README](../README.md)) rather
-than copy-pasted; the rest is the supporting scaffolding that makes it pleasant to work in.
-
-> This is a living checklist, not a framework. Lift the pieces you want. The wire-schema
-> and API-client pieces are installable packages (`python/` and repo root — see the
-> top-level README); everything else here is a copy-paste recipe.
+The [Django package](../python/README.md) exports the wire schema. The
+[frontend package](https://github.com/trevor-e/react-vite-foundation) generates TypeScript types from it.
 
 ---
 
@@ -647,7 +642,7 @@ it (§8b) — keep messages multipart with text primary, never HTML-only.
 
 ## 13. Frontend (React) patterns
 
-Also installable — `react-vite-foundation` (this repo's root, see the README):
+Also installable — `react-vite-foundation` ([frontend repository](https://github.com/trevor-e/react-vite-foundation)):
 
 - **One typed client** (`createApiClient`): a single wrapper does all the cross-cutting
   work, and every endpoint function goes through it —
@@ -769,13 +764,13 @@ The original by-hand checklist, kept for understanding what the template gives y
 
 1. `uv init` backend; add Django, DRF, pydantic, dev group (pytest, pyrefly, ruff, stubs).
 2. `uv add "django-drf-foundation @ git+https://github.com/trevor-e/django-react-foundation.git@py-v<latest>#subdirectory=python"`
-   (current tags: the repo's Releases page — `py-v*` for backend, `js-v*` for frontend)
+   (current tags: each repository's Releases page — `py-v*` for backend, `v*` for frontend)
    — add `drf_foundation` to `INSTALLED_APPS`, wire the exception handler (§3, §4). No
    file-copying needed.
 3. Register deny-by-default permissions in settings; add `test_settings.py`.
 4. Put ruff + pyrefly + pytest config in `pyproject.toml`.
 5. `docker-compose.test.yml` (throwaway Postgres, non-default port) + `conftest.py` fixtures.
-6. Frontend: Vite + TS (`@→src` alias); `pnpm add "github:trevor-e/django-react-foundation#js-v<latest>"`
+6. Frontend: Vite + TS (`@→src` alias); `pnpm add "github:trevor-e/react-vite-foundation#v<latest>"`
    for the API client + query-key factory + `gen-types` CLI (§13, §14, §3c) — again, no
    file-copying.
 7. `Makefile` with the targets in §9 (including `gen-api-types` / `check-api-schema`).
@@ -995,11 +990,11 @@ the project that needed it.
 `scripts/adoption-report.py` asks both questions on demand:
 
 ```sh
-scripts/adoption-report.py                # both, human-readable
+scripts/adoption-report.py                # local consumer checkouts
 scripts/adoption-report.py --exit-code    # non-zero if any consumer is behind
 ```
 
-It reports, per package, each consumer's pin against the latest tag — naming the releases
+With both repositories checked out side by side, it reports, per package, each consumer's pin against the latest tag — naming the releases
 they have missed and each one's headline commit, so "behind by 3" comes with the reason to
 care. Then it lists every module only one consumer imports, which is the signal that the
 other project may be running a local copy of it.
