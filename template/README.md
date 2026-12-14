@@ -2,7 +2,7 @@
 
 Stamped out from [django-react-foundation](https://github.com/trevor-e/django-react-foundation)'s
 template — Django + DRF (ASGI via granian) backend, React + Vite frontend, on the
-foundation's two packages. The stack's conventions live in the foundation repo's
+[Django](https://github.com/trevor-e/django-react-foundation) and [React](https://github.com/trevor-e/react-vite-foundation) packages. The stack's conventions live in the foundation repo's
 `docs/blueprint.md`; section references below (§) point there.
 
 ## First run

@@ -1,13 +1,9 @@
 name: Release
 
-# The two packages version independently and are consumed by git tag, so the tag IS the
-# release. This makes a tag verifiable: the checks run against the tagged commit, and the
-# tag's version has to match the version the package declares.
 on:
   push:
     tags:
       - "py-v*"
-      - "js-v*"
 
 permissions:
   contents: write
@@ -20,20 +16,9 @@ jobs:
       - name: The declared version must equal the tag
         run: |
           tag="${GITHUB_REF_NAME}"
-          case "$tag" in
-            py-v*)
-              want="${tag#py-v}"
-              got=$(sed -n 's/^version = "\(.*\)"/\1/p' python/pyproject.toml | head -1)
-              file="python/pyproject.toml"
-              ;;
-            js-v*)
-              want="${tag#js-v}"
-              got=$(node -p "require('./package.json').version")
-              file="package.json"
-              ;;
-            *)
-              echo "::error::unrecognized tag prefix: $tag"; exit 1 ;;
-          esac
+          want="${tag#py-v}"
+          file=python/pyproject.toml
+          got=$(sed -n 's/^version = "\(.*\)"/\1/p' "$file" | head -1)
           echo "tag=$tag  $file declares $got"
           if [ "$want" != "$got" ]; then
             echo "::error::$file declares $got but the tag says $want — bump the version in the same commit you tag, or move the tag"

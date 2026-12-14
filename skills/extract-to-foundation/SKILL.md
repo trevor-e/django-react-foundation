@@ -1,6 +1,6 @@
 ---
 name: extract-to-foundation
-description: Move shared functionality into the django-react-foundation packages (drf_foundation / react-vite-foundation) through the blueprint §17 gates. Use when the user wants to extract, share, hoist, or "move X into the foundation", when a second project needs code a first project already has, or when adopting/bumping a foundation version across consumers. Also use to evaluate whether a proposed extraction should happen at all.
+description: Move shared functionality into the shared foundation packages (drf_foundation / react-vite-foundation) through the blueprint §17 gates. Use when the user wants to extract, share, hoist, or "move X into the foundation", when a second project needs code a first project already has, or when adopting/bumping a foundation version across consumers. Also use to evaluate whether a proposed extraction should happen at all.
 ---
 
 # Extracting into the foundation
@@ -17,7 +17,8 @@ anything below is ambiguous.
 
 | | path | package |
 |---|---|---|
-| Foundation | `~/dev/django-react-foundation` | `drf_foundation` (`python/`), `react-vite-foundation` (repo root) |
+| Foundation | `~/dev/django-react-foundation` | `drf_foundation` (`python/`) |
+| Frontend | `~/dev/react-vite-foundation` | `react-vite-foundation` |
 | Consumer | `~/dev/adulting` | pins in `backend/pyproject.toml` `[tool.uv.sources]`, `frontend/package.json` |
 | Consumer | `~/dev/pystonks` | same two places |
 
@@ -92,7 +93,7 @@ Then, in order:
 1. Land the module in the foundation, with tests (Gate 4).
 2. Bump the version in `python/pyproject.toml` or `package.json` **in the tagging commit**
    — CI's release workflow fails a tag whose version doesn't match.
-3. Tag `py-v<version>` / `js-v<version>` and push. Wait for the Release to appear; a tag
+3. Tag `py-v<version>` / `v<version>` in the respective repository and push. Wait for the Release to appear; a tag
    with no GitHub Release did not pass.
 4. Adopt in consumer A, then consumer B. Both, before starting the next extraction.
 
@@ -117,7 +118,7 @@ Run the full gate locally before tagging:
 ```bash
 cd ~/dev/django-react-foundation/python && uv sync --locked --group dev \
   && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
-cd ~/dev/django-react-foundation && pnpm typecheck && pnpm test
+cd ~/dev/react-vite-foundation && pnpm typecheck && pnpm test
 ```
 
 ## Gate 5 — the bump is its own commit
@@ -135,7 +136,7 @@ pressure.
 # adulting
 cd ~/dev/adulting/backend   # edit rev = "py-v<new>" in [tool.uv.sources], then:
 uv lock && uv sync
-# pystonks: same. Frontend: edit the #js-v<new> ref in frontend/package.json, then pnpm install
+# pystonks: same. Frontend: edit the #v<new> ref in frontend/package.json, then pnpm install
 ```
 
 After bumping, run the consumer's own full gate (`make test` / its CI equivalent) and

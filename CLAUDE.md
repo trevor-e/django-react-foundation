@@ -4,20 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # django-react-foundation
 
-Two independently-versioned packages in one repo, shared by several projects rather than
-owned by any one of them:
-
-| package | lives at | installed as |
-|---|---|---|
-| `drf_foundation` (Python) | `python/` | `uv add "django-drf-foundation @ git+…#subdirectory=python"` |
-| `react-vite-foundation` (JS) | repo root | `pnpm add "github:trevor-e/django-react-foundation#js-v<x>"` |
-
-Nothing is published to a registry. **Consumers install from a git tag, so the tag is the
-release.** The JS package is at the root because npm's git-dependency syntax has no
-`#subdirectory=` equivalent; `uv` does, so Python gets the nested slot.
-
-Current consumers: [`adulting`](https://github.com/trevor-e/adulting) and
-[`pystonks`](https://github.com/trevor-e/pystonks), both at `~/dev/`.
+The Django and DRF package lives in `python/` and uses `py-v*` releases.
+The React package has moved to [react-vite-foundation](https://github.com/trevor-e/react-vite-foundation).
+The starter in `template/frontend` installs it from a Git release.
 
 ## Docs table — task → doc
 
@@ -26,7 +15,7 @@ Current consumers: [`adulting`](https://github.com/trevor-e/adulting) and
 | New to this repo | This file, then `docs/blueprint.md` |
 | **Adding anything to either package** | `docs/blueprint.md` §17 — the gates. Then use the `extract-to-foundation` skill, which walks them. |
 | Using the Python package (API, wiring, what it deliberately excludes) | `python/README.md` |
-| Using the JS package (apiClient, query keys, SEO, prerender, auth-ui) | `README.md` |
+| Using the JS package (apiClient, query keys, SEO, prerender, auth-ui) | [Frontend README](https://github.com/trevor-e/react-vite-foundation) |
 | Following the stack's conventions (layout, testing, CI, deploy, wire-schema pipeline) | `docs/blueprint.md` — the shared doctrine, vendored into consumers |
 | Deciding what a consumer should pick up next | `scripts/adoption-report.py` |
 | Stamping out a new project on this stack | `scripts/new-project.sh <name> <dir>`, blueprint §15 |
@@ -65,8 +54,8 @@ cd python && uv sync --locked --group dev   # --locked fails if uv.lock drifted 
 uv run ruff check . && uv run ruff format --check .
 uv run pytest -q
 
-# JS package — what CI runs
-pnpm typecheck && pnpm test
+# Starter frontend, from the repository root
+(cd template/frontend && pnpm install --frozen-lockfile && pnpm run typecheck && pnpm build)
 
 # Are the consumers behind, or running local copies of shared modules?
 scripts/adoption-report.py            # add --exit-code to fail when anything is behind
@@ -92,19 +81,14 @@ The version bump goes **in the tagging commit** — CI fails a tag whose version
 with what the package declares.
 
 ```bash
-# 1. bump version in python/pyproject.toml (or package.json) + relock, alone in one commit
+# 1. bump version in python/pyproject.toml + relock, alone in one commit
 # 2. tag and push
 git tag py-v0.21.0 && git push origin py-v0.21.0
 # 3. wait for the GitHub Release to appear — a tag without one did not pass
 ```
 
-Then adopt in **both** consumers before starting the next extraction (§17 Gate 3). In each
-consumer the pin bump is its own commit, with regenerated types and the migration onto the
-new module as separate ones — the tag is coarse, so a bump carrying four other things cannot
-be reverted without reverting them too.
-
-Release tags are prefixed by side: `py-v*` and `js-v*`. Unprefixed `v0.x` tags predate the
-convention and still resolve, but new releases only get prefixed tags.
+Adopt each release in its consumers with a dedicated dependency update.
+New releases here use `py-v*` tags. Frontend releases use `v*` tags in their own repository.
 
 ## Kanspec here
 

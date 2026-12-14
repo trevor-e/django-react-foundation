@@ -28,10 +28,10 @@ import sys
 from pathlib import Path
 
 FOUNDATION = Path(__file__).resolve().parent.parent
-DEFAULT_CONSUMERS = [Path.home() / "dev" / "adulting", Path.home() / "dev" / "pystonks"]
+DEFAULT_CONSUMERS = [Path.home() / "dev" / repo for repo in ("adulting", "pystonks", "tactics", "pro-disc-fantasy")]
 
 PY_PIN = re.compile(r'rev\s*=\s*"(py-v[0-9][^"]*)"')
-JS_PIN = re.compile(r'"react-vite-foundation"\s*:\s*"[^"#]*#(js-v[0-9][^"]*)"')
+JS_PIN = re.compile(r'"react-vite-foundation"\s*:\s*"[^"#]*trevor-e/react-vite-foundation(?:\.git)?#(v[0-9][^"]*)"')
 
 
 def git(*args: str, cwd: Path = FOUNDATION) -> str:
@@ -44,8 +44,8 @@ def version_key(tag: str) -> tuple[int, ...]:
     return tuple(int(p) for p in re.findall(r"\d+", tag))
 
 
-def latest_tag(prefix: str) -> str | None:
-    tags = [t for t in git("tag", "--list", f"{prefix}*").splitlines() if t.strip()]
+def latest_tag(repo: Path, prefix: str) -> str | None:
+    tags = [t for t in git("tag", "--list", f"{prefix}*", cwd=repo).splitlines() if t.strip()]
     return max(tags, key=version_key) if tags else None
 
 
@@ -60,9 +60,9 @@ def find_pin(consumer: Path, pattern: re.Pattern[str], *relatives: str) -> tuple
     return None
 
 
-def releases_between(old: str, new: str, prefix: str) -> list[str]:
+def releases_between(repo: Path, old: str, new: str, prefix: str) -> list[str]:
     """Tags strictly after `old` up to and including `new`."""
-    tags = [t for t in git("tag", "--list", f"{prefix}*").splitlines() if t.strip()]
+    tags = [t for t in git("tag", "--list", f"{prefix}*", cwd=repo).splitlines() if t.strip()]
     lo, hi = version_key(old), version_key(new)
     return sorted((t for t in tags if lo < version_key(t) <= hi), key=version_key)
 
@@ -102,6 +102,7 @@ def package_modules() -> set[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--frontend-repo", type=Path, default=FOUNDATION.parent / "react-vite-foundation")
     parser.add_argument("--consumer", action="append", type=Path, default=None)
     parser.add_argument("--exit-code", action="store_true",
                         help="exit non-zero if any consumer is behind")
@@ -112,16 +113,19 @@ def main() -> int:
     print("=" * 72)
     print("RELEASES")
     print("=" * 72)
-    for prefix, pattern, relatives in (
-        ("py-v", PY_PIN, ("backend/pyproject.toml", "pyproject.toml")),
-        ("js-v", JS_PIN, ("frontend/package.json", "package.json")),
+    for repo, prefix, pattern, relatives in (
+        (FOUNDATION, "py-v", PY_PIN, ("backend/pyproject.toml", "pyproject.toml")),
+        (args.frontend_repo, "v", JS_PIN, ("frontend/package.json", "apps/web/package.json", "package.json")),
     ):
-        latest = latest_tag(prefix)
+        if not (repo / ".git").exists():
+            print(f"Skipping {repo.name}. Use --frontend-repo to set its checkout path.")
+            continue
+        latest = latest_tag(repo, prefix)
         if latest is None:
             continue
-        unreleased = git("log", "--oneline", f"{latest}..HEAD").splitlines()
+        unreleased = git("log", "--oneline", f"{latest}..HEAD", cwd=repo).splitlines()
         note = f"  ({len(unreleased)} unreleased commit(s) on main)" if unreleased else ""
-        print(f"\n{prefix}* latest: {latest}{note}")
+        print(f"\n{repo.name} {prefix}* latest: {latest}{note}")
         for consumer in consumers:
             found = find_pin(consumer, pattern, *relatives)
             if found is None:
@@ -132,10 +136,10 @@ def main() -> int:
                 print(f"  {consumer.name:<12} {pin}  up to date")
                 continue
             behind = True
-            missed = releases_between(pin, latest, prefix)
+            missed = releases_between(repo, pin, latest, prefix)
             print(f"  {consumer.name:<12} {pin}  BEHIND by {len(missed)}: {', '.join(missed)}")
             for tag in missed:
-                for line in git("log", "--oneline", f"{tag}^..{tag}").splitlines()[:1]:
+                for line in git("log", "--oneline", f"{tag}^..{tag}", cwd=repo).splitlines()[:1]:
                     print(f"      {tag}: {line}")
             print(f"      (pinned in {where})")
 

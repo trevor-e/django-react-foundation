@@ -16,7 +16,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.1.0",
-    "react-vite-foundation": "github:trevor-e/django-react-foundation#175e430b96a1be38bfb1d088bdcf3713a2af9618"
+    "react-vite-foundation": "github:trevor-e/react-vite-foundation#v0.17.0"
   },
   "devDependencies": {
     "@playwright/experimental-ct-react": "^1.61.0",

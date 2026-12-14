@@ -1,6 +1,5 @@
 name: CI
 
-# Two consumers pin this repo by tag, so a red main is a release nobody can safely cut.
 on:
   push:
     branches: [main]
@@ -38,21 +37,21 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest -q
 
-  js:
-    name: js
+  starter:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: template/frontend
     steps:
       - uses: actions/checkout@v5
-      # No packageManager key in package.json (and adding one would change a package
-      # consumers install from git), so the version is pinned here instead. Major only —
-      # pnpm 10 is what writes the committed lockfileVersion 9.0.
       - uses: pnpm/action-setup@v4
         with:
           version: 10
       - uses: actions/setup-node@v5
         with:
-          node-version: "22"
+          node-version: 22
           cache: pnpm
+          cache-dependency-path: template/frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm run typecheck
+      - run: pnpm build
