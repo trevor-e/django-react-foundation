@@ -215,6 +215,23 @@ export const widgetKeys = createQueryKeyFactory('widgets')
 // widgetKeys.list({ activeOnly: true }) -> ['widgets', 'list', { activeOnly: true }]
 ```
 
+#### Isolating signed-in data
+
+Create one browser `sessionScope = createSessionScope(() => new QueryClient(...))`
+and pass it to `createApiClient({ sessionScope, ... })`. Inside the browser root,
+use `const { client, revision } = sessionScope.useSession()` and render
+`<QueryClientProvider key={revision} client={client}>` around account-dependent UI.
+Keep the router outside this boundary for same-tab navigation. Use a separate
+client per server render.
+
+Call `sessionScope.change()` after successful sign-in (including registration,
+demo and second factors), logout, account deletion or confirmed session expiry.
+Skip rejected credentials, anonymous session probes and same-account token rotation.
+When a session changes, mounted tabs replace their caches and component state.
+The only shared value is an opaque change marker. The API client drops late
+responses and retries from the old session. Keep mutation callbacks bound to the
+client obtained from their provider.
+
 ### 4. Generating types from the backend's JSON Schema
 
 ```jsonc

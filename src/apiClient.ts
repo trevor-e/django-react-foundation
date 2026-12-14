@@ -32,7 +32,9 @@ export interface ApiClientOptions {
   /** Called once the session is known to be dead — after a failed refresh (JWT mode) or
    * on any 401 (session mode). Wire this to clear local session state and redirect to
    * a login screen. */
-  onAuthFailure?: () => void
+  onAuthFailure?: (endpoint: string) => void
+  /** Bind retries, token refresh and late responses to the session that sent them. */
+  sessionScope?: { revision(): number }
 }
 
 export class ApiRequestError extends Error {
@@ -69,6 +71,33 @@ export interface ApiClient {
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE'])
 
 export function createApiClient(options: ApiClientOptions): ApiClient {
+  const scope = options.sessionScope
+  if (!scope) return createTransport(options, () => {})
+
+  let revision = scope.revision()
+  let transport = bind(revision)
+  return {
+    async request<T>(endpoint: string, init?: RequestInit) {
+      const current = scope.revision()
+      if (current !== revision) {
+        revision = current
+        transport = bind(current)
+      }
+      return transport.request<T>(endpoint, init)
+    },
+  }
+
+  function bind(expected: number) {
+    return createTransport(options, () => {
+      if (scope?.revision() !== expected) {
+        throw new DOMException('Session changed', 'AbortError')
+      }
+    })
+  }
+}
+
+// Each session gets independent refresh and CSRF bootstrap promises.
+function createTransport(options: ApiClientOptions, check: () => void): ApiClient {
   const getBaseUrl = () =>
     typeof options.baseUrl === 'function' ? options.baseUrl() : options.baseUrl
   const refreshEndpoint = options.refreshEndpoint ?? '/api/auth/refresh'
@@ -84,6 +113,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     // rotated the tokens while we waited our turn. If the stored access token is no
     // longer the one that 401'd, reuse it rather than spending the single-use
     // refresh token again.
+    check()
     const storage = tokenStorage as TokenStorage
     const currentAccessToken = storage.getAccessToken()
     if (currentAccessToken && currentAccessToken !== staleAccessToken) {
@@ -106,6 +136,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     }
 
     const data = (await response.json()) as RefreshResponse
+    check()
     storage.setTokens({
       accessToken: data.access_token,
       refreshToken: data.refresh_token,
@@ -150,6 +181,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     if (typeof token !== 'string' || !token) {
       throw new Error('CSRF bootstrap returned no token')
     }
+    check()
     auth.setCsrfToken(token)
   }
 
@@ -217,19 +249,25 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const headers = buildHeaders(init, { authorization: accessTokenUsed })
     let response = await fetch(`${getBaseUrl()}${endpoint}`, { ...init, headers })
 
+    check()
     if (response.status === 401 && storage.getRefreshToken()) {
       try {
         await refreshAccessToken(accessTokenUsed)
       } catch {
+        check()
         storage.clear()
-        options.onAuthFailure?.()
+        options.onAuthFailure?.(endpoint)
         throw new Error('Session expired. Please login again.')
       }
+      check()
       const retryHeaders = buildHeaders(init, { authorization: storage.getAccessToken() })
       response = await fetch(`${getBaseUrl()}${endpoint}`, { ...init, headers: retryHeaders })
     }
 
-    return unwrap<T>(response)
+    check()
+    const result = await unwrap<T>(response)
+    check()
+    return result
   }
 
   async function sessionRequest<T>(endpoint: string, init?: RequestInit): Promise<T> {
@@ -243,12 +281,14 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       await bootstrapCsrf()
     }
 
-    const send = () =>
-      fetch(`${getBaseUrl()}${endpoint}`, {
+    const send = () => {
+      check()
+      return fetch(`${getBaseUrl()}${endpoint}`, {
         ...init,
         credentials: 'include',
         headers: buildHeaders(init, { csrfToken: needsCsrf ? auth.getCsrfToken() : null }),
       })
+    }
 
     let response = await send()
 
@@ -257,18 +297,22 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     // from a genuine permission denial by the body, then re-bootstrap and retry once.
     if (needsCsrf && response.status === 403) {
       const body = await response.clone().text()
+      check()
       if (/csrf/i.test(body)) {
         await bootstrapCsrf()
         response = await send()
       }
     }
 
+    check()
     if (response.status === 401) {
-      options.onAuthFailure?.()
+      options.onAuthFailure?.(endpoint)
       throw new ApiRequestError('Session expired. Please login again.', 401)
     }
 
-    return unwrap<T>(response)
+    const result = await unwrap<T>(response)
+    check()
+    return result
   }
 
   return { request: session ? sessionRequest : jwtRequest }

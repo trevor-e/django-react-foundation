@@ -20,6 +20,7 @@ export type {
   SessionAuthOptions,
 } from './apiClient'
 
+export { createSessionScope } from './sessionScope'
 export { createQueryKeyFactory } from './queryKeys'
 
 export {
